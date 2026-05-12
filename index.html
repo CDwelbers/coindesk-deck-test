@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>CoinDesk Populator Test</title>
+<style>
+  body { font-family: -apple-system, BlinkMacSystemFont, sans-serif; max-width: 720px; margin: 40px auto; padding: 24px; background: #141414; color: #f5f5f5; line-height: 1.5; }
+  h1 { color: #F5B800; font-size: 22px; }
+  button { background: #F5B800; color: #0d0d0d; border: none; padding: 14px 24px; font-size: 15px; font-weight: 700; border-radius: 6px; cursor: pointer; }
+  button:disabled { opacity: 0.5; cursor: wait; }
+  #status { margin-top: 24px; padding: 16px; border-radius: 6px; background: #1e1e1e; border: 1px solid #2a2a2a; white-space: pre-wrap; word-break: break-all; font-family: 'JetBrains Mono', monospace; font-size: 13px; }
+  .ok { border-color: #4BC47B !important; color: #4BC47B; }
+  .err { border-color: #E54B4B !important; color: #E54B4B; }
+  a { color: #F5B800; }
+  code { background: #2a2a2a; padding: 2px 6px; border-radius: 3px; font-size: 12px; }
+</style>
+</head>
+<body>
+  <h1>CoinDesk Populator — Connectivity Test</h1>
+  <p>This page tests whether a GitHub Pages site can call the CoinDesk Apps Script populator. Click the button. If it works, you'll get a link to a populated test deck in your shared Drive folder.</p>
+  <button id="go">Generate Test Deck</button>
+  <div id="status">Ready. Click the button to test.</div>
+
+<script>
+const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzCNn-5ut_-UoLMRcO-sxrLQqBbmJXuhrlc1VaF9HocoIfzM4IFXaggYMtRfgG5jyftZA/exec';
+
+const testPayload = {
+  CLIENT_NAME: 'TestCorp',
+  CLIENT_NAME_UPPER: 'TESTCORP',
+  COVER_HEADLINE_LINE_1: "TestCorp's Connectivity Test.",
+  COVER_HEADLINE_LINE_2: "CoinDesk's Architecture Validation.",
+  WHERE_SUBHEAD: 'A Test Headline Confirming the Pipeline Works',
+  STAT_1_VALUE: '100M+', STAT_1_LABEL: 'Test users',
+  STAT_2_VALUE: '$2B', STAT_2_LABEL: 'Test revenue',
+  STAT_3_VALUE: '#1', STAT_3_LABEL: 'Test category leader',
+  STAT_4_VALUE: '50', STAT_4_LABEL: 'Test markets',
+  CEO_NAME_UPPER: 'JANE DOE',
+  PRIORITY_1_NAME: 'Test Priority A', PRIORITY_1_DESC: 'Description for priority A',
+  PRIORITY_2_NAME: 'Test Priority B', PRIORITY_2_DESC: 'Description for priority B',
+  PRIORITY_3_NAME: 'Test Priority C', PRIORITY_3_DESC: 'Description for priority C',
+  HISTORY_2023_TITLE: '2023 Test Event', HISTORY_2023_DESC: 'A test description for 2023.',
+  HISTORY_2024_TITLE: '2024 Test Event', HISTORY_2024_DESC: 'A test description for 2024.',
+  HISTORY_2025_TITLE: '2025 Test Event', HISTORY_2025_DESC: 'A test description for 2025.',
+  HISTORY_2026_TITLE: '2026 Forward Look',  HISTORY_2026_DESC: 'A test forward-looking description.',
+  OPPORTUNITY_HEADLINE: 'Win The Connectivity Test.',
+  OPPORTUNITY_CALLOUT_TEXT: 'A test opportunity callout to validate the end-to-end pipeline.',
+  PACKAGE_1_NUM: '01', PACKAGE_1_TITLE: 'Test Service 1', PACKAGE_1_BADGE: '$50K+', PACKAGE_1_DESC_AND_WHY: 'WHY TESTCORP: this is a test rationale.',
+  PACKAGE_2_NUM: '02', PACKAGE_2_TITLE: 'Test Service 2', PACKAGE_2_BADGE: '$100K+', PACKAGE_2_DESC_AND_WHY: 'WHY TESTCORP: this is a second test rationale.',
+  PACKAGE_3_NUM: '', PACKAGE_3_TITLE: '', PACKAGE_3_BADGE: '', PACKAGE_3_DESC_AND_WHY: '',
+  PACKAGE_4_NUM: '', PACKAGE_4_TITLE: '', PACKAGE_4_BADGE: '', PACKAGE_4_DESC_AND_WHY: '',
+  CONTACT_NAME: 'Daniel (Test)',
+  CONTACT_TITLE: 'CoinDesk',
+  CONTACT_EMAIL: 'daniel@coindesk.com',
+};
+
+const btn = document.getElementById('go');
+const status = document.getElementById('status');
+
+btn.addEventListener('click', async () => {
+  status.className = '';
+  status.textContent = 'Sending request to Apps Script…';
+  btn.disabled = true;
+
+  const startTime = Date.now();
+
+  try {
+    const resp = await fetch(APPS_SCRIPT_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain' },
+      body: JSON.stringify(testPayload),
+      redirect: 'follow',
+    });
+
+    const elapsed = ((Date.now() - startTime) / 1000).toFixed(1);
+
+    if (!resp.ok) {
+      status.className = 'err';
+      status.textContent = `❌ HTTP ${resp.status} (${elapsed}s)\n\nResponse:\n${await resp.text()}`;
+      return;
+    }
+
+    const data = await resp.json();
+    if (data.error) {
+      status.className = 'err';
+      status.textContent = `❌ Apps Script returned an error (${elapsed}s):\n\n${data.error}\n\n${data.stack || ''}`;
+      return;
+    }
+
+    if (!data.url) {
+      status.className = 'err';
+      status.textContent = `❌ Unexpected response (${elapsed}s):\n\n${JSON.stringify(data, null, 2)}`;
+      return;
+    }
+
+    status.className = 'ok';
+    status.innerHTML = `✓ SUCCESS — deck created in ${elapsed}s\n\nOpen the deck: <a href="${data.url}" target="_blank">${data.url}</a>\n\nFile ID: ${data.id}`;
+  } catch (err) {
+    status.className = 'err';
+    status.textContent = `❌ Network/JS error:\n\n${err.message}\n\nThis usually means the request was blocked before it could be sent (CORS / CSP / connectivity).`;
+  } finally {
+    btn.disabled = false;
+  }
+});
+</script>
+</body>
+</html>
