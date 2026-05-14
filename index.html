@@ -94,7 +94,26 @@ btn.addEventListener('click', async () => {
     }
 
     status.className = 'ok';
-    status.innerHTML = `✓ SUCCESS — deck created in ${elapsed}s\n\nOpen the deck: <a href="${data.url}" target="_blank">${data.url}</a>\n\nFile ID: ${data.id}`;
+    status.innerHTML = `✓ SUCCESS — deck created in ${elapsed}s\n\n` +
+      `Open the deck: <a href="${data.url}" target="_blank">${data.url}</a>\n\n` +
+      `File ID: ${data.id}` +
+      (data.pdfBase64 ? `\n\nPDF size: ~${Math.round(data.pdfBase64.length * 0.75 / 1024)} KB` : '');
+
+    // Auto-trigger PDF download if the response includes one
+    if (data.pdfBase64 && data.pdfFileName) {
+      const byteChars = atob(data.pdfBase64);
+      const byteArray = new Uint8Array(byteChars.length);
+      for (let i = 0; i < byteChars.length; i++) byteArray[i] = byteChars.charCodeAt(i);
+      const blob = new Blob([byteArray], { type: 'application/pdf' });
+      const blobUrl = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = blobUrl;
+      a.download = data.pdfFileName;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setTimeout(() => URL.revokeObjectURL(blobUrl), 5000);
+    }
   } catch (err) {
     status.className = 'err';
     status.textContent = `❌ Network/JS error:\n\n${err.message}\n\nThis usually means the request was blocked before it could be sent (CORS / CSP / connectivity).`;
